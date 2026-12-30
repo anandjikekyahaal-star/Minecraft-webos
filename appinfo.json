@@ -1,18 +1,11 @@
-diff --git a/tmp/Minecraft-webos/app/appinfo.json b/tmp/Minecraft-webos/app/appinfo.json
-create file mode 100644
-index 0000000..0000000
---- a/dev/null
-+++ b/tmp/Minecraft-webos/app/appinfo.json
-copilot:whole-file-v1
-@@ -1,0 +1,11 @@
-+{
-+  "id": "com.custom.minecraft.webos",
-+  "version": "1.0.0",
-+  "vendor": "Custom",
-+  "type": "web",
-+  "main": "index.html",
-+  "title": "Minecraft",
-+  "resolution": "1280x720",
-+  "icon": "icon.png",
-+  "largeIcon": "largeIcon.png"
-+}
+{
+  "id": "com.custom.minecraft.webos",
+  "version": "1.0.0",
+  "vendor": "Custom",
+  "type": "web",
+  "main": "index.html",
+  "title": "Minecraft",
+  "resolution": "1280x720",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png"
+}

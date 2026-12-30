@@ -1,37 +1,42 @@
-diff --git a/tmp/Minecraft-webos/app/gamepad.js b/tmp/Minecraft-webos/app/gamepad.js
-index 0000000..0000000 100644
---- a/tmp/Minecraft-webos/app/gamepad.js
-+++ b/tmp/Minecraft-webos/app/gamepad.js
-@@ -7,6 +7,7 @@
-   var hotbarSlot = 1;
-   var lockedCanvas = null;
-   var canvas = null;
-+  var remoteBackDown = false;
-   var shoulderWasDown = { previous: false, next: false };
- 
-   var keyByButton = {
-@@ -119,9 +120,12 @@
-     if (event.keyCode === 461 || event.which === 461) {
-       event.preventDefault();
-       event.stopPropagation();
--      if (event.type === "keydown") {
-+      if (event.type === "keydown" && !remoteBackDown) {
-+        remoteBackDown = true;
-         keyEvent({ key: "Escape", code: "Escape" }, "keydown");
-         keyEvent({ key: "Escape", code: "Escape" }, "keyup");
-+      } else if (event.type === "keyup") {
-+        remoteBackDown = false;
-       }
-     }
-   }
-@@ -206,8 +210,8 @@
- 
-     var lookX = pad ? axisValue(pad.axes[2]) : 0;
-     var lookY = pad ? axisValue(pad.axes[3]) : 0;
--    emitMouseMove(Math.sign(lookX) * Math.pow(Math.abs(lookX), 1.5) * 18,
--      Math.sign(lookY) * Math.pow(Math.abs(lookY), 1.5) * 18);
-+    emitMouseMove(Math.sign(lookX) * Math.pow(Math.abs(lookX), 1.5) * 8,
-+      Math.sign(lookY) * Math.pow(Math.abs(lookY), 1.5) * 8);
- 
-     requestAnimationFrame(poll);
-   }
+(function() {
+  const DZ = 0.18, SPEED = 20, pressed = {};
+  let slot = 1, locked = null;
+  Element.prototype.requestPointerLock = function() { locked = this; document.dispatchEvent(new Event('pointerlockchange')); };
+  document.exitPointerLock = function() { locked = null; document.dispatchEvent(new Event('pointerlockchange')); };
+  Object.defineProperty(document, 'pointerLockElement', { get: () => locked });
+
+  function key(c, k, kc, down) {
+    if (pressed[c] === down) return;
+    pressed[c] = down;
+    const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { code: c, key: k, keyCode: kc, which: kc, bubbles: true, cancelable: true });
+    window.dispatchEvent(ev); document.dispatchEvent(ev);
+  }
+  function mbtn(btn, down) {
+    if (pressed['m'+btn] === down) return;
+    pressed['m'+btn] = down;
+    (document.querySelector('canvas') || document.body).dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', { button: btn, buttons: down ? (btn===0?1:2) : 0, bubbles: true }));
+  }
+  window.addEventListener('keydown', e => { if (e.keyCode === 461) { e.preventDefault(); key('Escape','Escape',27,true); setTimeout(()=>key('Escape','Escape',27,false),60); } });
+
+  function loop() {
+    const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[0];
+    if (gp) {
+      const t = document.querySelector('canvas') || document.body;
+      if (!locked && t) locked = t;
+      const lx = gp.axes[0]||0, ly = gp.axes[1]||0, rx = gp.axes[2]||0, ry = gp.axes[3]||0, b = gp.buttons;
+      key('KeyA','a',65,lx<-DZ); key('KeyD','d',68,lx>DZ); key('KeyW','w',87,ly<-DZ); key('KeyS','s',83,ly>DZ);
+      if (Math.abs(rx)>DZ || Math.abs(ry)>DZ) {
+        t.dispatchEvent(new MouseEvent('mousemove', { movementX: Math.round(Math.sign(rx)*Math.pow(Math.abs(rx),1.4)*SPEED), movementY: Math.round(Math.sign(ry)*Math.pow(Math.abs(ry),1.4)*SPEED), bubbles: true }));
+      }
+      key('Space',' ',32,!!b[0]?.pressed); key('ShiftLeft','Shift',16,!!b[1]?.pressed);
+      key('KeyE','e',69,!!b[2]?.pressed); key('KeyQ','q',81,!!b[3]?.pressed); key('Escape','Escape',27,!!b[9]?.pressed);
+      key('ArrowUp','ArrowUp',38,!!b[12]?.pressed); key('ArrowDown','ArrowDown',40,!!b[13]?.pressed);
+      key('ArrowLeft','ArrowLeft',37,!!b[14]?.pressed); key('ArrowRight','ArrowRight',39,!!b[15]?.pressed);
+      if (b[4]?.pressed && !pressed.L1) { pressed.L1=1; slot=slot<=1?9:slot-1; key('Digit'+slot,''+slot,48+slot,true); setTimeout(()=>key('Digit'+slot,''+slot,48+slot,false),50); } else if(!b[4]?.pressed) pressed.L1=0;
+      if (b[5]?.pressed && !pressed.R1) { pressed.R1=1; slot=slot>=9?1:slot+1; key('Digit'+slot,''+slot,48+slot,true); setTimeout(()=>key('Digit'+slot,''+slot,48+slot,false),50); } else if(!b[5]?.pressed) pressed.R1=0;
+      mbtn(0, !!(b[7]?.pressed || b[7]?.value>0.4)); mbtn(2, !!(b[6]?.pressed || b[6]?.value>0.4));
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();

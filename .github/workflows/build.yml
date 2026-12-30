@@ -1,0 +1,33 @@
+name: Build webOS IPK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare App & Icons
+        run: |
+          mkdir -p app
+          unzip -o eaglercraft1-8.zip -d app/
+          mv app/*.html app/index.html
+          cp appinfo.json app/appinfo.json
+          cp gamepad.js app/gamepad.js
+          sed -i 's/<\/head>/<style>html,body,canvas{width:100vw;height:100vh;margin:0;padding:0;overflow:hidden;background:#000}<\/style><script src="gamepad.js"><\/script><\/head>/i' app/index.html
+          python3 -c '
+          import zlib, struct
+          def p(w,h,f):
+              r=b"".join(b"\x00"+(b"\x4c\xaf\x50\xff"*w if y<h//3 else b"\x79\x55\x48\xff"*w) for y in range(h))
+              c=lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
+              open(f,"wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(r))+c(b"IEND",b""))
+          p(80,80,"app/icon.png"); p(130,130,"app/largeIcon.png")
+          '
+          [ -f icon.png ] && cp icon.png app/icon.png || true
+          [ -f largeIcon.png ] && cp largeIcon.png app/largeIcon.png || true
+      - name: Package IPK
+        run: |
+          npm install -g @webos-tools/cli
+          ares-package --no-minify app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-webos-ipk
+          path: "*.ipk"
